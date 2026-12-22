@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 import torch
 
@@ -74,7 +76,9 @@ def _assert_close_to_fp32_reference(
     weight_scale: torch.Tensor,
     bias: torch.Tensor | None = None,
 ) -> None:
-    reference = (qinput.float() @ weight.float()) * x_scale.float() * weight_scale.float()
+    reference = (
+        (qinput.float() @ weight.float()) * x_scale.float() * weight_scale.float()
+    )
     if bias is not None:
         reference = reference + bias.float()
     relative_rmse = (
@@ -91,9 +95,7 @@ def test_apply_fp8_linear_dynamic_per_token_is_batch_invariant(
     """Online dynamic per-token FP8 linear must be accurate and batch-invariant."""
     torch.manual_seed(11)
     weight, weight_scale = _make_channelwise_fp8_weights(n, k, seed=13)
-    bias = (
-        torch.randn((n,), dtype=torch.bfloat16, device="cuda") if with_bias else None
-    )
+    bias = torch.randn((n,), dtype=torch.bfloat16, device="cuda") if with_bias else None
 
     full_x = torch.randn((256, k), dtype=torch.bfloat16, device="cuda")
     full_out = apply_fp8_linear(
@@ -142,9 +144,7 @@ def test_apply_fp8_linear_static_per_tensor_is_batch_invariant(
     """Static per-tensor FP8 linear (direct & FlashInfer BMM) must be accurate and batch-invariant."""
     n, k = 2048, 2048
     weight, weight_scale, input_scale = _make_per_tensor_fp8_weights(n, k, seed=23)
-    bias = (
-        torch.randn((n,), dtype=torch.bfloat16, device="cuda") if with_bias else None
-    )
+    bias = torch.randn((n,), dtype=torch.bfloat16, device="cuda") if with_bias else None
     full_x = torch.randn((160, k), dtype=torch.bfloat16, device="cuda")
     qinput, x_scale = static_quant_fp8(full_x, input_scale, repeat_scale=False)
 
@@ -233,3 +233,7 @@ def test_apply_fp8_linear_deterministic_cuda_graph_replay(batch_invariant_mode):
     expected = run()
     assert not torch.equal(actual, before)
     torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-v"]))
